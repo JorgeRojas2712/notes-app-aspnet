@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis notas — ASP.NET Core</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 1.5rem; }
+    input, textarea { padding: .5rem; font: inherit; }
+    button { padding: .5rem 1rem; cursor: pointer; }
+    li { border: 1px solid #ccc; border-radius: 6px; padding: .75rem; margin-bottom: .5rem; list-style: none; }
+    ul { padding: 0; }
+    .actions { margin-top: .5rem; display: flex; gap: .5rem; }
+    small { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Mis notas</h1>
+  <p><small>Frontend mínimo que consume la API en <code>/api/notes</code>.</small></p>
+
+  <form id="form">
+    <input id="title" placeholder="Título" required>
+    <textarea id="content" placeholder="Contenido" rows="3" required></textarea>
+    <button type="submit">Crear nota</button>
+  </form>
+
+  <ul id="lista"></ul>
+
+  <script>
+    const lista = document.getElementById('lista');
+    const form = document.getElementById('form');
+
+    // GET /api/notes — listar (de la más reciente a la más antigua)
+    async function cargar() {
+      const res = await fetch('/api/notes');
+      const notas = await res.json();
+      lista.innerHTML = '';
+      for (const n of notas) {
+        const li = document.createElement('li');
+        li.innerHTML = `<strong>${escapeHtml(n.title)}</strong><br>${escapeHtml(n.content)}<br><small>${new Date(n.createdAt).toLocaleString()}</small>
+          <div class="actions">
+            <button data-editar="${n.id}">Editar</button>
+            <button data-borrar="${n.id}">Borrar</button>
+          </div>`;
+        lista.appendChild(li);
+      }
+    }
+
+    // POST /api/notes — crear
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('title').value,
+          content: document.getElementById('content').value
+        })
+      });
+      form.reset();
+      cargar();
+    });
+
+    // PUT y DELETE con delegación de eventos
+    lista.addEventListener('click', async (e) => {
+      const btnBorrar = e.target.closest('[data-borrar]');
+      const btnEditar = e.target.closest('[data-editar]');
+
+      if (btnBorrar) {
+        // DELETE /api/notes/{id}
+        await fetch(`/api/notes/${btnBorrar.dataset.borrar}`, { method: 'DELETE' });
+        cargar();
+      }
+
+      if (btnEditar) {
+        const id = btnEditar.dataset.editar;
+        const res = await fetch(`/api/notes/${id}`);
+        const nota = await res.json();
+        const title = prompt('Título', nota.title);
+        const content = prompt('Contenido', nota.content);
+        if (title === null || content === null) return;
+        // PUT /api/notes/{id}
+        await fetch(`/api/notes/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, content })
+        });
+        cargar();
+      }
+    });
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    cargar();
+  </script>
+</body>
+</html>

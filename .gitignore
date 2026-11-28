@@ -1,0 +1,14 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Base de datos local de estudio (se genera sola al correr la API)
+*.db
+*.db-shm
+*.db-wal
+
+# Sistema
+.DS_Store
+Thumbs.db
